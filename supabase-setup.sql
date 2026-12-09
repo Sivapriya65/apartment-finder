@@ -1,7 +1,9 @@
 create table if not exists public.apartment_collections (
   id uuid primary key default gen_random_uuid(),
   collection_name text not null,
-  collection_url text not null check (collection_url ~* '^https?://'),
+  collection_url text not null
+    constraint apartment_collections_collection_url_http_check
+    check (collection_url ~* '^https?://'),
   apartment_name text not null,
   apartment_address text not null,
   owner_name text not null default '',
@@ -13,7 +15,7 @@ create table if not exists public.apartment_collections (
   updated_by uuid references auth.users (id) on delete set null,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  constraint apartment_collections_coordinate_pair check (
+  constraint apartment_collections_coordinates_pair_check check (
     (latitude is null and longitude is null) or
     (
       latitude is not null and longitude is not null and
@@ -23,8 +25,58 @@ create table if not exists public.apartment_collections (
   )
 );
 
+alter table public.apartment_collections
+  add column if not exists collection_name text not null default '',
+  add column if not exists collection_url text not null default '',
+  add column if not exists apartment_name text not null default '',
+  add column if not exists apartment_address text not null default '',
+  add column if not exists owner_name text not null default '',
+  add column if not exists owner_phone text not null default '',
+  add column if not exists latitude double precision,
+  add column if not exists longitude double precision,
+  add column if not exists description text not null default '',
+  add column if not exists created_by uuid references auth.users (id) on delete set null,
+  add column if not exists updated_by uuid references auth.users (id) on delete set null,
+  add column if not exists created_at timestamptz not null default now(),
+  add column if not exists updated_at timestamptz not null default now();
+
+do $$
+begin
+  if not exists (
+    select 1
+    from pg_catalog.pg_constraint
+    where conrelid = 'public.apartment_collections'::regclass
+      and conname = 'apartment_collections_collection_url_http_check'
+  ) then
+    alter table public.apartment_collections
+      add constraint apartment_collections_collection_url_http_check
+      check (collection_url ~* '^https?://') not valid;
+  end if;
+
+  if not exists (
+    select 1
+    from pg_catalog.pg_constraint
+    where conrelid = 'public.apartment_collections'::regclass
+      and conname = 'apartment_collections_coordinates_pair_check'
+  ) then
+    alter table public.apartment_collections
+      add constraint apartment_collections_coordinates_pair_check
+      check (
+        (latitude is null and longitude is null) or
+        (
+          latitude is not null and longitude is not null and
+          latitude between -90 and 90 and
+          longitude between -180 and 180
+        )
+      ) not valid;
+  end if;
+end;
+$$;
+
 create index if not exists apartment_collections_created_at_idx
   on public.apartment_collections (created_at desc);
+create unique index if not exists apartment_collections_collection_url_key
+  on public.apartment_collections (collection_url);
 
 create table if not exists public.collection_editors (
   user_id uuid primary key references auth.users (id) on delete cascade,
@@ -114,12 +166,11 @@ create trigger set_apartment_collection_updated_at
   execute function public.set_apartment_collection_updated_at();
 
 insert into public.apartment_collections (
-  id, collection_name, collection_url, apartment_name, apartment_address,
+  collection_name, collection_url, apartment_name, apartment_address,
   owner_name, owner_phone, latitude, longitude
 )
 values
   (
-    '00000000-0000-4000-8000-000000000001',
     '2 BHK / Bedroom Builder Floor for rent in Belathur KR Puram - 800 Sqft- 2nd floor (out of 4)',
     'https://www.99acres.com/2-bhk-bedroom-independent-builder-floor-for-rent-in-belathur-bangalore-east-800-sqft-r1-spid-E94137028',
     '2 BHK / Bedroom Builder Floor for rent in Belathur KR Puram - 800 Sqft- 2nd floor (out of 4)',
@@ -127,7 +178,6 @@ values
     'Naresh', '', 12.9989822, 77.7408733
   ),
   (
-    '00000000-0000-4000-8000-000000000002',
     '2 BHK / Bedroom Builder Floor for rent in Seegehalli Bangalore - 900 Sqft- 3rd floor (out of 3)',
     'https://www.99acres.com/2-bhk-bedroom-independent-builder-floor-for-rent-in-seegehalli-bangalore-east-900-sqft-r1-spid-Q94645100',
     '2 BHK / Bedroom Builder Floor for rent in Seegehalli Bangalore - 900 Sqft- 3rd floor (out of 3)',
@@ -135,7 +185,6 @@ values
     'Soma Sekhar', '', 13.0164845, 77.71748
   ),
   (
-    '00000000-0000-4000-8000-000000000003',
     '2 BHK / Bedroom Builder Floor for rent in Karnasree Layout KR Puram Bangalore - 900 Sqft- 1st floor (out of 3)',
     'https://www.99acres.com/2-bhk-bedroom-independent-builder-floor-for-rent-in-karnasree-layout-kr-puram-bangalore-east-900-sqft-r1-spid-J93072706',
     '2 BHK / Bedroom Builder Floor for rent in Karnasree Layout KR Puram Bangalore - 900 Sqft- 1st floor (out of 3)',
@@ -143,7 +192,6 @@ values
     'Yogaraj', '', 13.007516, 77.695935
   ),
   (
-    '00000000-0000-4000-8000-000000000004',
     '2 BHK / Bedroom Builder Floor for rent in MSP Independent House TC Palaya KR Puram - 900 Sqft- Basement floor (out of 3)',
     'https://www.99acres.com/2-bhk-bedroom-independent-builder-floor-for-rent-in-msp-independent-house-tc-palaya-bangalore-east-900-sqft-spid-W96191090',
     '2 BHK / Bedroom Builder Floor for rent in MSP Independent House TC Palaya KR Puram - 900 Sqft- Basement floor (out of 3)',
@@ -151,7 +199,6 @@ values
     'sethumadhavan', '', 13.0105743, 77.6932572
   ),
   (
-    '00000000-0000-4000-8000-000000000005',
     '2 BHK / Bedroom Apartment / Flat for rent in TC Palaya KR Puram - 1500 Sqft- 2nd floor (out of 5)',
     'https://www.99acres.com/2-bhk-bedroom-apartment-flat-for-rent-in-tc-palaya-bangalore-east-1500-sqft-r3-spid-E46750395',
     '2 BHK / Bedroom Apartment / Flat for rent in TC Palaya KR Puram - 1500 Sqft- 2nd floor (out of 5)',
@@ -159,14 +206,13 @@ values
     '', '', 13.0105743, 77.6932572
   ),
   (
-    '00000000-0000-4000-8000-000000000006',
     '2 BHK / Bedroom Builder Floor for rent in Anandapura Old Madras Road - 850 Sqft- 2nd floor (out of 3)',
     'https://www.99acres.com/2-bhk-bedroom-independent-builder-floor-for-rent-in-anandapura-bangalore-east-850-sqft-r2-spid-I40229443',
     '2 BHK / Bedroom Builder Floor for rent in Anandapura Old Madras Road - 850 Sqft- 2nd floor (out of 3)',
     'Anandapura, Old Madras Road, Bangalore',
     '', '', 13.0239276, 77.6923621
   )
-on conflict (id) do nothing;
+on conflict (collection_url) do nothing;
 
 do $$
 begin

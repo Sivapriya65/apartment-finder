@@ -6,7 +6,7 @@ This site is a static GitHub Pages app. It uses the Supabase publishable (or leg
 
 1. Create a Supabase project at [supabase.com](https://supabase.com/).
 2. Open **SQL Editor**, create a query, paste in [`supabase-setup.sql`](./supabase-setup.sql), and run it.
-3. The script creates the collections and editor tables, enables RLS, allows public reads, restricts writes to approved editor accounts, enables Realtime, and seeds the six existing apartment collections with their original URLs.
+3. The script creates or completes the collections table (including any missing required columns), creates the editor table, enables RLS, allows public reads, restricts writes to approved editor accounts, enables Realtime, and seeds the six existing apartment collections with their original URLs. It is safe to run when `apartment_collections` already exists.
 
 ## 2. Create and approve editor accounts
 
