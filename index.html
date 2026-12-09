@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f6f7f5">
+    <title>Apartment Finder | Bangalore</title>
+    <link rel="preconnect" href="https://unpkg.com">
+    <link rel="preconnect" href="https://tile.openstreetmap.org">
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+      crossorigin=""
+    >
+    <link rel="stylesheet" href="style.css">
+    <script
+      src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+      integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+      crossorigin=""
+      defer
+    ></script>
+    <script src="script.js" defer></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="Apartment Finder home">
+        <span class="brand-mark" aria-hidden="true">⌂</span>
+        <span>stay<span class="brand-accent">local</span></span>
+      </a>
+      <span class="topbar-note">Bangalore apartment guide</span>
+    </header>
+
+    <main class="page-shell">
+      <section class="intro" aria-labelledby="page-title">
+        <p class="eyebrow">FIND YOUR PLACE</p>
+        <h1 id="page-title">Apartments around Bangalore</h1>
+        <p class="intro-copy">Explore neighborhoods, view locations, and connect with an owner.</p>
+      </section>
+
+      <p class="demo-notice">
+        <span aria-hidden="true">ⓘ</span>
+        Demonstration only: apartment names, addresses, contact details, and map pins are sample data and are not verified.
+      </p>
+
+      <section class="explorer" aria-label="Apartment listings and map">
+        <aside class="listing-panel" aria-label="Apartment list">
+          <div class="listing-heading">
+            <div>
+              <p class="eyebrow">THE COLLECTION</p>
+              <h2>Explore apartments</h2>
+            </div>
+            <span class="listing-count" id="listing-count" aria-live="polite"></span>
+          </div>
+
+          <label class="search-box" for="apartment-search">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="10.8" cy="10.8" r="6.8"></circle>
+              <path d="m16 16 4.3 4.3"></path>
+            </svg>
+            <input id="apartment-search" type="search" placeholder="Search by name or area" autocomplete="off">
+            <kbd>/</kbd>
+          </label>
+
+          <ul class="apartment-list" id="apartment-list" aria-label="Apartments"></ul>
+          <p class="empty-search" id="empty-search" hidden>No apartments match your search. Try another name or area.</p>
+          <p class="list-footnote">Select a listing to view details and its map location.</p>
+        </aside>
+
+        <section class="detail-panel" aria-label="Selected apartment details">
+          <div class="map-wrap">
+            <div id="map" role="application" aria-label="Interactive map showing apartment locations"></div>
+            <div class="map-label"><span class="map-dot"></span> BANGALORE, INDIA</div>
+          </div>
+
+          <article class="apartment-details" id="apartment-details" aria-live="polite">
+            <div class="default-state" id="default-state">
+              <span class="default-icon" aria-hidden="true">⌖</span>
+              <h2>Your next place is on the map</h2>
+              <p>Select an apartment from the list to see its sample location and contact details.</p>
+            </div>
+
+            <div id="selected-details" hidden>
+              <div class="detail-title-row">
+                <div>
+                  <p class="eyebrow">APARTMENT DETAILS</p>
+                  <h2 id="detail-name"></h2>
+                </div>
+                <span class="demo-tag">DEMO LISTING</span>
+              </div>
+              <div class="detail-info">
+                <div class="info-item">
+                  <span class="info-icon" aria-hidden="true">⌖</span>
+                  <div><span class="info-label">ADDRESS</span><p id="detail-address"></p></div>
+                </div>
+                <div class="info-item">
+                  <span class="info-icon" aria-hidden="true">♙</span>
+                  <div><span class="info-label">OWNER</span><p id="detail-owner"></p></div>
+                </div>
+                <div class="info-item">
+                  <span class="info-icon" aria-hidden="true">☎</span>
+                  <div><span class="info-label">PHONE</span><p id="detail-phone"></p></div>
+                </div>
+              </div>
+              <div class="detail-actions">
+                <a class="button button-primary" id="call-button">Call owner <span aria-hidden="true">↗</span></a>
+                <a class="button button-secondary" id="directions-link" target="_blank" rel="noopener noreferrer">
+                  Get directions <span aria-hidden="true">↗</span>
+                </a>
+              </div>
+            </div>
+          </article>
+        </section>
+      </section>
+
+      <footer class="page-footer">
+        <span>Made for exploring your next neighborhood.</span>
+        <span>Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a></span>
+      </footer>
+    </main>
+  </body>
+</html>
