@@ -232,37 +232,35 @@ h1 {
 
 .apartment-list {
   display: grid;
-  gap: 8px;
+  gap: 10px;
   margin: 14px 0 0;
   padding: 0;
   list-style: none;
 }
 
-.apartment-option {
-  width: 100%;
-  padding: 12px 11px;
-  border: 1px solid transparent;
+.apartment-card {
+  min-width: 0;
+  padding: 13px 11px;
+  border: 1px solid #e8ebe7;
   border-radius: 7px;
-  color: inherit;
-  background: transparent;
-  cursor: pointer;
-  text-align: left;
-  transition: background-color 140ms ease, border-color 140ms ease;
+  background: #fff;
+  transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
 }
 
-.apartment-option:hover {
-  background: #f7f9f7;
+.apartment-card:hover {
+  border-color: #d7e8dc;
 }
 
-.apartment-option[aria-pressed="true"] {
+.apartment-card.is-selected {
   border-color: #d7e8dc;
   background: #f1f7f2;
+  box-shadow: inset 3px 0 var(--green);
 }
 
-.option-topline {
+.collection-title-row {
   display: flex;
-  align-items: center;
-  gap: 9px;
+  align-items: flex-start;
+  gap: 8px;
 }
 
 .option-marker {
@@ -278,19 +276,40 @@ h1 {
   font-weight: 700;
 }
 
-.option-name {
-  overflow: hidden;
+.collection-name {
+  min-width: 0;
+  color: var(--ink);
   font-size: 11px;
   font-weight: 700;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.5;
+  text-decoration: none;
+}
+
+.collection-name:hover {
+  color: var(--green-dark);
+  text-decoration: underline;
 }
 
 .option-address {
   display: block;
-  margin: 6px 0 0 34px;
+  margin: 7px 0 0 33px;
   color: var(--muted);
   font-size: 10px;
+  line-height: 1.4;
+}
+
+.collection-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 11px 0 0 33px;
+}
+
+.collection-actions .button {
+  min-height: 31px;
+  gap: 5px;
+  padding: 0 8px;
+  font-size: 9px;
 }
 
 .empty-search {
@@ -373,6 +392,10 @@ h1 {
   align-items: center;
   justify-content: center;
   text-align: center;
+}
+
+.default-state[hidden] {
+  display: none;
 }
 
 .default-icon {
@@ -511,6 +534,10 @@ h1 {
 .button-secondary:hover {
   border-color: #c9d8cd;
   background: #f8faf8;
+}
+
+.button[hidden] {
+  display: none;
 }
 
 .page-footer {

@@ -1,33 +1,65 @@
 "use strict";
 
-// All listings and contact details below are demonstration data, not verified information.
 const apartments = [
   {
-    id: "green-valley",
-    name: "Green Valley Apartments",
-    address: "Whitefield, Bangalore",
-    owner: "Kumar",
-    phone: "9876543210",
-    latitude: 12.9698,
-    longitude: 77.7499,
+    id: "belathur-builder-floor",
+    name: "2 BHK / Bedroom Builder Floor for rent in Belathur KR Puram - 800 Sqft- 2nd floor (out of 4)",
+    address: "Belathur, KR Puram, Bangalore",
+    collectionUrl: "https://www.99acres.com/2-bhk-bedroom-independent-builder-floor-for-rent-in-belathur-bangalore-east-800-sqft-r1-spid-E94137028",
+    ownerName: "Naresh",
+    ownerPhone: "",
+    latitude: 12.9989822,
+    longitude: 77.7408733,
   },
   {
-    id: "sunshine-residency",
-    name: "Sunshine Residency",
-    address: "KR Puram, Bangalore",
-    owner: "Ravi",
-    phone: "9876543211",
-    latitude: 13.0078,
-    longitude: 77.6952,
-  },
-  {
-    id: "royal-nest",
-    name: "Royal Nest Apartments",
+    id: "seegehalli-builder-floor",
+    name: "2 BHK / Bedroom Builder Floor for rent in Seegehalli Bangalore - 900 Sqft- 3rd floor (out of 3)",
     address: "Seegehalli, Bangalore",
-    owner: "Suresh",
-    phone: "9876543212",
-    latitude: 13.0045,
-    longitude: 77.7664,
+    collectionUrl: "https://www.99acres.com/2-bhk-bedroom-independent-builder-floor-for-rent-in-seegehalli-bangalore-east-900-sqft-r1-spid-Q94645100",
+    ownerName: "Soma Sekhar",
+    ownerPhone: "",
+    latitude: 13.0164845,
+    longitude: 77.71748,
+  },
+  {
+    id: "karnasree-layout-builder-floor",
+    name: "2 BHK / Bedroom Builder Floor for rent in Karnasree Layout KR Puram Bangalore - 900 Sqft- 1st floor (out of 3)",
+    address: "Karnasree Layout, KR Puram, Bangalore",
+    collectionUrl: "https://www.99acres.com/2-bhk-bedroom-independent-builder-floor-for-rent-in-karnasree-layout-kr-puram-bangalore-east-900-sqft-r1-spid-J93072706",
+    ownerName: "Yogaraj",
+    ownerPhone: "",
+    latitude: 13.007516,
+    longitude: 77.695935,
+  },
+  {
+    id: "msp-tc-palaya-builder-floor",
+    name: "2 BHK / Bedroom Builder Floor for rent in MSP Independent House TC Palaya KR Puram - 900 Sqft- Basement floor (out of 3)",
+    address: "TC Palaya, KR Puram, Bangalore",
+    collectionUrl: "https://www.99acres.com/2-bhk-bedroom-independent-builder-floor-for-rent-in-msp-independent-house-tc-palaya-bangalore-east-900-sqft-spid-W96191090",
+    ownerName: "sethumadhavan",
+    ownerPhone: "",
+    latitude: 13.0105743,
+    longitude: 77.6932572,
+  },
+  {
+    id: "tc-palaya-apartment",
+    name: "2 BHK / Bedroom Apartment / Flat for rent in TC Palaya KR Puram - 1500 Sqft- 2nd floor (out of 5)",
+    address: "TC Palaya, KR Puram, Bangalore",
+    collectionUrl: "https://www.99acres.com/2-bhk-bedroom-apartment-flat-for-rent-in-tc-palaya-bangalore-east-1500-sqft-r3-spid-E46750395",
+    ownerName: "",
+    ownerPhone: "",
+    latitude: 13.0105743,
+    longitude: 77.6932572,
+  },
+  {
+    id: "anandapura-builder-floor",
+    name: "2 BHK / Bedroom Builder Floor for rent in Anandapura Old Madras Road - 850 Sqft- 2nd floor (out of 3)",
+    address: "Anandapura, Old Madras Road, Bangalore",
+    collectionUrl: "https://www.99acres.com/2-bhk-bedroom-independent-builder-floor-for-rent-in-anandapura-bangalore-east-850-sqft-r2-spid-I40229443",
+    ownerName: "",
+    ownerPhone: "",
+    latitude: 13.0239276,
+    longitude: 77.6923621,
   },
 ];
 
@@ -62,7 +94,7 @@ function initializeMap() {
 function renderApartments(query = "") {
   const normalizedQuery = query.trim().toLocaleLowerCase();
   const filteredApartments = apartments.filter((apartment) => {
-    const searchableText = `${apartment.name} ${apartment.address}`.toLocaleLowerCase();
+    const searchableText = `${apartment.name} ${apartment.address} ${apartment.ownerName}`.toLocaleLowerCase();
     return searchableText.includes(normalizedQuery);
   });
 
@@ -72,29 +104,47 @@ function renderApartments(query = "") {
 
   filteredApartments.forEach((apartment) => {
     const item = document.createElement("li");
-    const button = document.createElement("button");
-    const topLine = document.createElement("span");
-    const marker = document.createElement("span");
-    const name = document.createElement("span");
+    const titleRow = document.createElement("div");
+    const number = document.createElement("span");
+    const name = document.createElement("a");
     const address = document.createElement("span");
+    const actions = document.createElement("div");
+    const collectionLink = document.createElement("a");
+    const mapButton = document.createElement("button");
 
-    button.className = "apartment-option";
-    button.type = "button";
-    button.setAttribute("aria-pressed", String(apartment.id === selectedApartmentId));
-    button.setAttribute("aria-label", `${apartment.name}, ${apartment.address}`);
-    topLine.className = "option-topline";
-    marker.className = "option-marker";
-    marker.setAttribute("aria-hidden", "true");
-    marker.textContent = String(apartments.indexOf(apartment) + 1).padStart(2, "0");
-    name.className = "option-name";
+    item.className = "apartment-card";
+    if (apartment.id === selectedApartmentId) {
+      item.classList.add("is-selected");
+    }
+
+    titleRow.className = "collection-title-row";
+    number.className = "option-marker";
+    number.setAttribute("aria-hidden", "true");
+    number.textContent = String(apartments.indexOf(apartment) + 1).padStart(2, "0");
+    name.className = "collection-name";
+    name.href = apartment.collectionUrl;
+    name.target = "_blank";
+    name.rel = "noopener noreferrer";
     name.textContent = apartment.name;
     address.className = "option-address";
     address.textContent = apartment.address;
 
-    topLine.append(marker, name);
-    button.append(topLine, address);
-    button.addEventListener("click", () => selectApartment(apartment));
-    item.append(button);
+    actions.className = "collection-actions";
+    collectionLink.className = "button button-secondary";
+    collectionLink.href = apartment.collectionUrl;
+    collectionLink.target = "_blank";
+    collectionLink.rel = "noopener noreferrer";
+    collectionLink.textContent = "Open Collection ↗";
+    mapButton.className = "button button-primary";
+    mapButton.type = "button";
+    mapButton.setAttribute("aria-pressed", String(apartment.id === selectedApartmentId));
+    mapButton.setAttribute("aria-label", `View ${apartment.name} on map`);
+    mapButton.textContent = "View on Map 📍";
+    mapButton.addEventListener("click", () => selectApartment(apartment));
+
+    titleRow.append(number, name);
+    actions.append(collectionLink, mapButton);
+    item.append(titleRow, address, actions);
     listElement.append(item);
   });
 }
@@ -105,9 +155,14 @@ function selectApartment(apartment) {
   selectedDetailsElement.hidden = false;
   detailNameElement.textContent = apartment.name;
   detailAddressElement.textContent = apartment.address;
-  detailOwnerElement.textContent = apartment.owner;
-  detailPhoneElement.textContent = apartment.phone;
-  callButton.href = `tel:${apartment.phone}`;
+  detailOwnerElement.textContent = apartment.ownerName || "Not available from listing";
+  detailPhoneElement.textContent = apartment.ownerPhone || "Not provided by listing";
+  callButton.hidden = !apartment.ownerPhone;
+  if (apartment.ownerPhone) {
+    callButton.href = `tel:${apartment.ownerPhone}`;
+  } else {
+    callButton.removeAttribute("href");
+  }
   directionsLink.href = `https://www.google.com/maps/dir/?api=1&destination=${apartment.latitude},${apartment.longitude}`;
 
   if (!map) {
@@ -122,10 +177,16 @@ function selectApartment(apartment) {
     apartmentMarker = L.marker(location).addTo(map);
   }
 
-  apartmentMarker.bindPopup(
-    `<strong>${apartment.name}</strong><br>${apartment.address}<br><small>Demonstration location</small>`,
-  );
-  map.flyTo(location, 15, { duration: 0.8 });
+  const popup = document.createElement("div");
+  const popupName = document.createElement("strong");
+  const popupAddress = document.createElement("div");
+  const popupNote = document.createElement("small");
+  popupName.textContent = apartment.name;
+  popupAddress.textContent = apartment.address;
+  popupNote.textContent = "Approximate neighborhood location";
+  popup.append(popupName, popupAddress, popupNote);
+  apartmentMarker.bindPopup(popup);
+  map.flyTo(location, 14, { duration: 0.8 });
   apartmentMarker.openPopup();
   renderApartments(searchInput.value);
 }

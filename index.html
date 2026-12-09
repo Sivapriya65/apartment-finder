@@ -34,13 +34,13 @@
     <main class="page-shell">
       <section class="intro" aria-labelledby="page-title">
         <p class="eyebrow">FIND YOUR PLACE</p>
-        <h1 id="page-title">Apartments around Bangalore</h1>
-        <p class="intro-copy">Explore neighborhoods, view locations, and connect with an owner.</p>
+        <h1 id="page-title">Apartment collections</h1>
+        <p class="intro-copy">Browse listings or view their approximate neighborhood on the map.</p>
       </section>
 
       <p class="demo-notice">
         <span aria-hidden="true">ⓘ</span>
-        Demonstration only: apartment names, addresses, contact details, and map pins are sample data and are not verified.
+        Map pins show approximate neighborhood locations, not exact apartment locations. Phone numbers are not available here; use the original listing to contact its owner.
       </p>
 
       <section class="explorer" aria-label="Apartment listings and map">
@@ -48,7 +48,7 @@
           <div class="listing-heading">
             <div>
               <p class="eyebrow">THE COLLECTION</p>
-              <h2>Explore apartments</h2>
+              <h2>Explore collections</h2>
             </div>
             <span class="listing-count" id="listing-count" aria-live="polite"></span>
           </div>
@@ -58,13 +58,13 @@
               <circle cx="10.8" cy="10.8" r="6.8"></circle>
               <path d="m16 16 4.3 4.3"></path>
             </svg>
-            <input id="apartment-search" type="search" placeholder="Search by name or area" autocomplete="off">
+            <input id="apartment-search" type="search" placeholder="Search by listing or area" autocomplete="off">
             <kbd>/</kbd>
           </label>
 
-          <ul class="apartment-list" id="apartment-list" aria-label="Apartments"></ul>
+          <ul class="apartment-list" id="apartment-list" aria-label="Apartment collections"></ul>
           <p class="empty-search" id="empty-search" hidden>No apartments match your search. Try another name or area.</p>
-          <p class="list-footnote">Select a listing to view details and its map location.</p>
+          <p class="list-footnote">Open Collection visits the original listing. View on Map stays here.</p>
         </aside>
 
         <section class="detail-panel" aria-label="Selected apartment details">
@@ -77,7 +77,7 @@
             <div class="default-state" id="default-state">
               <span class="default-icon" aria-hidden="true">⌖</span>
               <h2>Your next place is on the map</h2>
-              <p>Select an apartment from the list to see its sample location and contact details.</p>
+              <p>Choose View on Map on a collection card to see its neighborhood and available contact details.</p>
             </div>
 
             <div id="selected-details" hidden>
@@ -86,7 +86,7 @@
                   <p class="eyebrow">APARTMENT DETAILS</p>
                   <h2 id="detail-name"></h2>
                 </div>
-                <span class="demo-tag">DEMO LISTING</span>
+                <span class="demo-tag">APPROXIMATE AREA PIN</span>
               </div>
               <div class="detail-info">
                 <div class="info-item">
