@@ -13,14 +13,16 @@
       integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
       crossorigin=""
     >
-    <link rel="stylesheet" href="style.css?v=3">
+    <link rel="stylesheet" href="style.css?v=4">
     <script
       src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
       integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
       crossorigin=""
       defer
     ></script>
-    <script src="script.js?v=3" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+    <script src="supabase-config.js?v=1" defer></script>
+    <script src="script.js?v=4" defer></script>
   </head>
   <body>
     <header class="topbar">
@@ -40,7 +42,7 @@
 
       <p class="demo-notice">
         <span aria-hidden="true">ⓘ</span>
-        Map pins show approximate neighborhood locations, not exact apartment locations. Phone numbers are not available here; use the original listing to contact its owner.
+        Map pins show approximate neighborhood locations, not exact apartment locations. Contact details appear only when provided by a collection editor.
       </p>
 
       <section class="explorer" aria-label="Apartment listings and map">
@@ -50,7 +52,12 @@
               <p class="eyebrow">THE COLLECTION</p>
               <h2>Explore collections</h2>
             </div>
-            <span class="listing-count" id="listing-count" aria-live="polite"></span>
+            <div class="listing-heading-actions">
+              <span class="listing-count" id="listing-count" aria-live="polite"></span>
+              <span class="auth-state" id="auth-state"></span>
+              <button class="button button-secondary auth-button" id="sign-in-button" type="button" hidden>Editor sign in</button>
+              <button class="button button-secondary auth-button" id="sign-out-button" type="button" hidden>Sign out</button>
+            </div>
           </div>
 
           <button class="button button-primary add-collection-button" id="add-collection-button" type="button">
@@ -167,12 +174,44 @@
             Longitude <span class="optional-label">(optional)</span>
             <input id="longitude-input" name="longitude" type="number" min="-180" max="180" step="any">
           </label>
+          <label class="form-field-full">
+            Description <span class="optional-label">(optional)</span>
+            <textarea id="description-input" name="description" rows="3" maxlength="1000"></textarea>
+          </label>
         </div>
 
         <p class="form-hint">If coordinates are left blank, the address will be looked up when you view it on the map.</p>
         <div class="dialog-actions">
           <button class="button button-secondary" id="cancel-collection-button" type="button">Cancel</button>
           <button class="button button-primary" id="save-collection-button" type="submit">Save Collection</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="collection-dialog" id="auth-dialog" aria-labelledby="auth-dialog-title">
+      <form class="collection-form" id="auth-form">
+        <div class="dialog-heading">
+          <div>
+            <p class="eyebrow">COLLECTION EDITORS</p>
+            <h2 id="auth-dialog-title">Editor sign in</h2>
+          </div>
+          <button class="dialog-close" id="close-auth-dialog" type="button" aria-label="Close sign-in form">×</button>
+        </div>
+        <p class="auth-dialog-copy">Sign in with an account that has been approved to manage collections. Everyone can browse collections without signing in.</p>
+        <div class="form-fields auth-form-fields">
+          <label class="form-field-full">
+            Email
+            <input id="auth-email-input" name="email" type="email" autocomplete="username" required>
+          </label>
+          <label class="form-field-full">
+            Password
+            <input id="auth-password-input" name="password" type="password" autocomplete="current-password" required>
+          </label>
+        </div>
+        <p class="auth-form-status" id="auth-form-status" role="alert" aria-live="polite"></p>
+        <div class="dialog-actions">
+          <button class="button button-secondary" id="cancel-auth-button" type="button">Cancel</button>
+          <button class="button button-primary" id="submit-auth-button" type="submit">Sign in</button>
         </div>
       </form>
     </dialog>

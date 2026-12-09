@@ -10,6 +10,7 @@ const predefinedApartments = [
     ownerPhone: "",
     latitude: 12.9989822,
     longitude: 77.7408733,
+    description: "",
   },
   {
     id: "seegehalli-builder-floor",
@@ -20,6 +21,7 @@ const predefinedApartments = [
     ownerPhone: "",
     latitude: 13.0164845,
     longitude: 77.71748,
+    description: "",
   },
   {
     id: "karnasree-layout-builder-floor",
@@ -30,6 +32,7 @@ const predefinedApartments = [
     ownerPhone: "",
     latitude: 13.007516,
     longitude: 77.695935,
+    description: "",
   },
   {
     id: "msp-tc-palaya-builder-floor",
@@ -40,6 +43,7 @@ const predefinedApartments = [
     ownerPhone: "",
     latitude: 13.0105743,
     longitude: 77.6932572,
+    description: "",
   },
   {
     id: "tc-palaya-apartment",
@@ -50,6 +54,7 @@ const predefinedApartments = [
     ownerPhone: "",
     latitude: 13.0105743,
     longitude: 77.6932572,
+    description: "",
   },
   {
     id: "anandapura-builder-floor",
@@ -60,12 +65,9 @@ const predefinedApartments = [
     ownerPhone: "",
     latitude: 13.0239276,
     longitude: 77.6923621,
+    description: "",
   },
 ];
-
-const STORAGE_KEY = "staylocal-user-collections";
-let userApartments = [];
-let apartments = predefinedApartments;
 
 const listElement = document.querySelector("#apartment-list");
 const searchInput = document.querySelector("#apartment-search");
@@ -76,6 +78,14 @@ const collectionDialog = document.querySelector("#collection-dialog");
 const collectionForm = document.querySelector("#collection-form");
 const collectionDialogTitle = document.querySelector("#collection-dialog-title");
 const saveCollectionButton = document.querySelector("#save-collection-button");
+const addCollectionButton = document.querySelector("#add-collection-button");
+const authStateElement = document.querySelector("#auth-state");
+const signInButton = document.querySelector("#sign-in-button");
+const signOutButton = document.querySelector("#sign-out-button");
+const authDialog = document.querySelector("#auth-dialog");
+const authForm = document.querySelector("#auth-form");
+const authFormStatus = document.querySelector("#auth-form-status");
+const submitAuthButton = document.querySelector("#submit-auth-button");
 const defaultStateElement = document.querySelector("#default-state");
 const selectedDetailsElement = document.querySelector("#selected-details");
 const detailNameElement = document.querySelector("#detail-name");
@@ -85,17 +95,32 @@ const detailPhoneElement = document.querySelector("#detail-phone");
 const callButton = document.querySelector("#call-button");
 const directionsLink = document.querySelector("#directions-link");
 
+let apartments = predefinedApartments;
+let supabaseClient = null;
+let currentUser = null;
+let canManageCollections = false;
+let editorAccessCheckFailed = false;
 let selectedApartmentId = null;
 let editingApartmentId = null;
+let isSaving = false;
 let map;
 let apartmentMarker;
 let lastGeocodeRequestAt = 0;
+let collectionLoadSequence = 0;
+let authStateSequence = 0;
+const deletingCollectionIds = new Set();
 
 function setCollectionStatus(message, isError = false) {
   collectionStatus.textContent = message;
   collectionStatus.classList.toggle("is-error", isError);
   collectionStatus.classList.toggle("is-visible", Boolean(message));
   collectionStatus.setAttribute("role", isError ? "alert" : "status");
+}
+
+function setAuthStatus(message, isError = false) {
+  authFormStatus.textContent = message;
+  authFormStatus.classList.toggle("is-error", isError);
+  authFormStatus.classList.toggle("is-visible", Boolean(message));
 }
 
 function isValidCollectionUrl(value) {
@@ -107,79 +132,232 @@ function isValidCollectionUrl(value) {
   }
 }
 
-function loadUserApartments() {
+function getSupabaseConfigurationError() {
+  if (!window.supabase || typeof window.supabase.createClient !== "function") {
+    return "The Supabase client could not be loaded. Check your internet connection and reload.";
+  }
+
+  const config = window.APARTMENT_FINDER_SUPABASE;
+  if (!config || !config.url || !config.anonKey || /YOUR_|PLACEHOLDER/i.test(`${config.url} ${config.anonKey}`)) {
+    return "Supabase is not configured. Add your project URL and publishable/anon key in supabase-config.js.";
+  }
+
   try {
-    const savedCollections = localStorage.getItem(STORAGE_KEY);
-    if (!savedCollections) {
-      return [];
+    const projectUrl = new URL(config.url);
+    if (projectUrl.protocol !== "https:") {
+      return "The Supabase project URL must use HTTPS.";
     }
+  } catch {
+    return "The Supabase project URL in supabase-config.js is invalid.";
+  }
 
-    const parsedCollections = JSON.parse(savedCollections);
-    if (!Array.isArray(parsedCollections)) {
-      throw new Error("Saved collections must be a list.");
-    }
+  return "";
+}
 
-    return parsedCollections.filter((apartment) => {
-      if (
-        !apartment ||
-        typeof apartment.id !== "string" ||
-        typeof apartment.collectionName !== "string" ||
-        typeof apartment.name !== "string" ||
-        typeof apartment.address !== "string" ||
-        typeof apartment.collectionUrl !== "string" ||
-        !isValidCollectionUrl(apartment.collectionUrl)
-      ) {
-        return false;
-      }
+function updateAuthControls() {
+  if (!supabaseClient) {
+    signInButton.hidden = true;
+    signOutButton.hidden = true;
+    authStateElement.textContent = "Read-only preview";
+    return;
+  }
 
-      const hasLatitude = apartment.latitude !== null && apartment.latitude !== undefined;
-      const hasLongitude = apartment.longitude !== null && apartment.longitude !== undefined;
-      if (hasLatitude !== hasLongitude) {
-        return false;
-      }
-      if (!hasLatitude) {
-        apartment.latitude = null;
-        apartment.longitude = null;
-        return true;
-      }
+  signInButton.hidden = Boolean(currentUser);
+  signOutButton.hidden = !currentUser;
+  authStateElement.textContent = !currentUser
+    ? "Public access"
+    : editorAccessCheckFailed
+      ? "Access check unavailable"
+    : canManageCollections
+      ? `Editor: ${currentUser.email || "signed in"}`
+      : "Signed in · view only";
+}
 
-      apartment.latitude = Number(apartment.latitude);
-      apartment.longitude = Number(apartment.longitude);
-      return Number.isFinite(apartment.latitude) &&
-        apartment.latitude >= -90 &&
-        apartment.latitude <= 90 &&
-        Number.isFinite(apartment.longitude) &&
-        apartment.longitude >= -180 &&
-        apartment.longitude <= 180;
-    });
-  } catch (error) {
-    console.error("Could not load saved collections.", error);
-    setCollectionStatus("Saved collections could not be loaded. Check this browser's local storage.", true);
-    return [];
+function fromDatabaseRow(row) {
+  return {
+    id: row.id,
+    collectionName: row.collection_name,
+    collectionUrl: row.collection_url,
+    name: row.apartment_name,
+    address: row.apartment_address,
+    ownerName: row.owner_name || "",
+    ownerPhone: row.owner_phone || "",
+    latitude: row.latitude === null ? null : Number(row.latitude),
+    longitude: row.longitude === null ? null : Number(row.longitude),
+    description: row.description || "",
+  };
+}
+
+function toDatabaseRow(formData) {
+  const collectionName = formData.get("collectionName").trim();
+  const collectionUrl = formData.get("collectionUrl").trim();
+  const apartmentName = formData.get("name").trim();
+  const apartmentAddress = formData.get("address").trim();
+  const latitudeValue = formData.get("latitude").trim();
+  const longitudeValue = formData.get("longitude").trim();
+  const latitude = latitudeValue === "" ? null : Number(latitudeValue);
+  const longitude = longitudeValue === "" ? null : Number(longitudeValue);
+
+  if (!collectionName || !apartmentName || !apartmentAddress) {
+    throw new Error("Complete all required fields before saving.");
+  }
+  if (!isValidCollectionUrl(collectionUrl)) {
+    throw new Error("Enter a valid collection link that starts with http:// or https://.");
+  }
+  if ((latitudeValue === "") !== (longitudeValue === "")) {
+    throw new Error("Enter both latitude and longitude, or leave both blank.");
+  }
+  if (
+    (latitude !== null && (!Number.isFinite(latitude) || latitude < -90 || latitude > 90)) ||
+    (longitude !== null && (!Number.isFinite(longitude) || longitude < -180 || longitude > 180))
+  ) {
+    throw new Error("Enter valid coordinates within the allowed latitude and longitude ranges.");
+  }
+
+  return {
+    collection_name: collectionName,
+    collection_url: collectionUrl,
+    apartment_name: apartmentName,
+    apartment_address: apartmentAddress,
+    owner_name: formData.get("ownerName").trim(),
+    owner_phone: formData.get("ownerPhone").trim(),
+    latitude,
+    longitude,
+    description: formData.get("description").trim(),
+  };
+}
+
+function refreshApartments() {
+  renderApartments(searchInput.value);
+  refreshSelectedApartment();
+}
+
+function clearSelectedApartment() {
+  selectedApartmentId = null;
+  defaultStateElement.hidden = false;
+  selectedDetailsElement.hidden = true;
+  if (apartmentMarker) {
+    apartmentMarker.remove();
+    apartmentMarker = null;
   }
 }
 
-function saveUserApartments(collections) {
+function refreshSelectedApartment() {
+  if (!selectedApartmentId) {
+    return;
+  }
+
+  const selectedApartment = apartments.find((apartment) => apartment.id === selectedApartmentId);
+  if (!selectedApartment) {
+    clearSelectedApartment();
+    return;
+  }
+
+  void selectApartment(selectedApartment, { flyTo: false });
+}
+
+async function loadCollections({ silent = false } = {}) {
+  if (!supabaseClient) {
+    return false;
+  }
+
+  const requestSequence = ++collectionLoadSequence;
+  if (!silent) {
+    setCollectionStatus("Loading shared collections...");
+  }
+
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(collections));
+    const { data, error } = await supabaseClient
+      .from("apartment_collections")
+      .select("*")
+      .order("created_at", { ascending: true })
+      .order("id", { ascending: true });
+
+    if (error) {
+      throw error;
+    }
+    if (!Array.isArray(data)) {
+      throw new Error("Supabase returned an invalid collections response.");
+    }
+    if (requestSequence !== collectionLoadSequence) {
+      return false;
+    }
+
+    apartments = data.map(fromDatabaseRow);
+    refreshApartments();
+    if (!silent) {
+      setCollectionStatus("");
+    }
     return true;
   } catch (error) {
-    console.error("Could not save collections to local storage.", error);
-    setCollectionStatus("Collection changes could not be saved in this browser. Check local storage settings.", true);
+    console.error("Could not load shared apartment collections.", error);
+    if (requestSequence === collectionLoadSequence) {
+      setCollectionStatus(`Could not load shared collections: ${error.message || "Check Supabase settings and try again."}`, true);
+    }
     return false;
   }
 }
 
-function refreshApartments() {
-  apartments = [...predefinedApartments, ...userApartments];
-  renderApartments(searchInput.value);
+async function updateAuthState(session) {
+  const requestSequence = ++authStateSequence;
+  currentUser = session ? session.user : null;
+  canManageCollections = false;
+  editorAccessCheckFailed = false;
+  updateAuthControls();
+
+  if (currentUser && supabaseClient) {
+    try {
+      const { data, error } = await supabaseClient
+        .from("collection_editors")
+        .select("user_id")
+        .eq("user_id", currentUser.id)
+        .maybeSingle();
+      if (requestSequence !== authStateSequence) {
+        return;
+      }
+      if (error) {
+        throw error;
+      }
+      canManageCollections = Boolean(data);
+    } catch (error) {
+      console.error("Could not verify collection editor access.", error);
+      editorAccessCheckFailed = true;
+      setCollectionStatus("Could not verify editor permissions. You can still browse; try signing in again later.", true);
+    }
+  }
+
+  if (requestSequence !== authStateSequence) {
+    return;
+  }
+  updateAuthControls();
+  refreshApartments();
 }
 
-function getOptionalCoordinate(value) {
-  return value === "" ? null : Number(value);
+function openAuthDialog() {
+  if (!supabaseClient) {
+    setCollectionStatus(getSupabaseConfigurationError(), true);
+    return;
+  }
+  authForm.reset();
+  setAuthStatus("");
+  authDialog.showModal();
+  authForm.elements.email.focus();
 }
 
 function openCollectionForm(apartment = null) {
+  if (!supabaseClient) {
+    setCollectionStatus(getSupabaseConfigurationError(), true);
+    return;
+  }
+  if (!canManageCollections) {
+    if (currentUser) {
+      setCollectionStatus("This account is not approved to manage collections.", true);
+    } else {
+      openAuthDialog();
+    }
+    return;
+  }
+
   collectionForm.reset();
   editingApartmentId = apartment ? apartment.id : null;
   collectionDialogTitle.textContent = apartment ? "Edit Collection" : "Add Collection";
@@ -194,6 +372,7 @@ function openCollectionForm(apartment = null) {
     collectionForm.elements.ownerPhone.value = apartment.ownerPhone || "";
     collectionForm.elements.latitude.value = apartment.latitude ?? "";
     collectionForm.elements.longitude.value = apartment.longitude ?? "";
+    collectionForm.elements.description.value = apartment.description || "";
   }
 
   setCollectionStatus("");
@@ -201,108 +380,126 @@ function openCollectionForm(apartment = null) {
   collectionForm.elements.collectionName.focus();
 }
 
-function createCollectionFromForm() {
-  const formData = new FormData(collectionForm);
-  const latitudeValue = formData.get("latitude").trim();
-  const longitudeValue = formData.get("longitude").trim();
-  const latitude = getOptionalCoordinate(latitudeValue);
-  const longitude = getOptionalCoordinate(longitudeValue);
-
-  if (!isValidCollectionUrl(formData.get("collectionUrl").trim())) {
-    setCollectionStatus("Enter a valid collection link that starts with http:// or https://.", true);
-    collectionForm.elements.collectionUrl.focus();
-    return null;
-  }
-
-  if ((latitudeValue && !longitudeValue) || (!latitudeValue && longitudeValue)) {
-    setCollectionStatus("Enter both latitude and longitude, or leave both blank.", true);
-    return null;
-  }
-
-  if (
-    (latitude !== null && (!Number.isFinite(latitude) || latitude < -90 || latitude > 90)) ||
-    (longitude !== null && (!Number.isFinite(longitude) || longitude < -180 || longitude > 180))
-  ) {
-    setCollectionStatus("Enter valid coordinates within the allowed latitude and longitude ranges.", true);
-    return null;
-  }
-
-  const collectionName = formData.get("collectionName").trim();
-  const name = formData.get("name").trim();
-  const address = formData.get("address").trim();
-  if (!collectionName || !name || !address) {
-    setCollectionStatus("Complete all required fields before saving.", true);
-    return null;
-  }
-
-  return {
-    id: editingApartmentId || `custom-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-    collectionName,
-    name,
-    address,
-    collectionUrl: formData.get("collectionUrl").trim(),
-    ownerName: formData.get("ownerName").trim(),
-    ownerPhone: formData.get("ownerPhone").trim(),
-    latitude,
-    longitude,
-  };
-}
-
-function submitCollection(event) {
+async function submitCollection(event) {
   event.preventDefault();
-  if (!collectionForm.reportValidity()) {
+  if (isSaving || !collectionForm.reportValidity()) {
+    return;
+  }
+  if (!canManageCollections || !currentUser) {
+    setCollectionStatus("Sign in with an approved editor account before saving.", true);
     return;
   }
 
-  const collection = createCollectionFromForm();
-  if (!collection) {
+  let payload;
+  try {
+    payload = toDatabaseRow(new FormData(collectionForm));
+  } catch (error) {
+    setCollectionStatus(error.message, true);
     return;
   }
 
   const isEditing = Boolean(editingApartmentId);
-  const updatedCollections = isEditing
-    ? userApartments.map((apartment) => apartment.id === editingApartmentId ? collection : apartment)
-    : [...userApartments, collection];
-
-  if (!saveUserApartments(updatedCollections)) {
-    return;
+  if (isEditing) {
+    payload.updated_by = currentUser.id;
+  } else {
+    payload.created_by = currentUser.id;
+    payload.updated_by = currentUser.id;
   }
 
-  userApartments = updatedCollections;
-  if (!isEditing) {
-    searchInput.value = "";
-  }
-  collectionDialog.close();
-  refreshApartments();
-  setCollectionStatus(isEditing ? "Collection updated successfully." : "Collection added successfully.");
-  if (selectedApartmentId === collection.id) {
-    selectApartment(collection);
+  isSaving = true;
+  saveCollectionButton.disabled = true;
+  saveCollectionButton.textContent = isEditing ? "Saving..." : "Adding...";
+
+  try {
+    const result = isEditing
+      ? await supabaseClient
+        .from("apartment_collections")
+        .update(payload)
+        .eq("id", editingApartmentId)
+        .select("*")
+        .single()
+      : await supabaseClient
+        .from("apartment_collections")
+        .insert(payload)
+        .select("*")
+        .single();
+
+    if (result.error) {
+      throw result.error;
+    }
+    if (!result.data) {
+      throw new Error("Supabase did not return the saved collection.");
+    }
+
+    const savedApartment = fromDatabaseRow(result.data);
+    const wasSelected = selectedApartmentId === savedApartment.id;
+    apartments = isEditing
+      ? apartments.map((apartment) => apartment.id === savedApartment.id ? savedApartment : apartment)
+      : [...apartments, savedApartment];
+
+    if (!isEditing) {
+      searchInput.value = "";
+    }
+    collectionDialog.close();
+    renderApartments(searchInput.value);
+    if (wasSelected) {
+      void selectApartment(savedApartment);
+    }
+    setCollectionStatus(isEditing ? "Collection updated successfully." : "Collection added successfully.");
+    void loadCollections({ silent: true });
+  } catch (error) {
+    console.error("Could not save apartment collection.", error);
+    setCollectionStatus(`Could not save the collection: ${error.message || "Check your connection and permissions."}`, true);
+  } finally {
+    isSaving = false;
+    saveCollectionButton.disabled = false;
+    saveCollectionButton.textContent = editingApartmentId ? "Save Changes" : "Save Collection";
   }
 }
 
-function deleteCollection(apartment) {
-  if (!window.confirm(`Delete "${apartment.collectionName}"?`)) {
+async function deleteCollection(apartment) {
+  if (!canManageCollections || !currentUser) {
+    setCollectionStatus("Sign in with an approved editor account before deleting collections.", true);
+    return;
+  }
+  if (!window.confirm(`Delete "${apartment.collectionName}"? This cannot be undone.`)) {
+    return;
+  }
+  if (deletingCollectionIds.has(apartment.id)) {
     return;
   }
 
-  const updatedCollections = userApartments.filter((item) => item.id !== apartment.id);
-  if (!saveUserApartments(updatedCollections)) {
-    return;
-  }
+  deletingCollectionIds.add(apartment.id);
+  renderApartments(searchInput.value);
+  try {
+    const { data, error } = await supabaseClient
+      .from("apartment_collections")
+      .delete()
+      .eq("id", apartment.id)
+      .select("id")
+      .single();
 
-  userApartments = updatedCollections;
-  if (selectedApartmentId === apartment.id) {
-    selectedApartmentId = null;
-    defaultStateElement.hidden = false;
-    selectedDetailsElement.hidden = true;
-    if (apartmentMarker) {
-      apartmentMarker.remove();
-      apartmentMarker = null;
+    if (error) {
+      throw error;
     }
-  }
+    if (!data) {
+      throw new Error("The selected collection was not deleted. It may have already been removed.");
+    }
 
-  refreshApartments();
-  setCollectionStatus("Collection deleted.");
+    apartments = apartments.filter((item) => item.id !== data.id);
+    if (selectedApartmentId === data.id) {
+      clearSelectedApartment();
+    }
+    renderApartments(searchInput.value);
+    setCollectionStatus("Collection deleted.");
+    void loadCollections({ silent: true });
+  } catch (error) {
+    console.error("Could not delete apartment collection.", error);
+    setCollectionStatus(`Could not delete the collection: ${error.message || "Check your connection and permissions."}`, true);
+  } finally {
+    deletingCollectionIds.delete(apartment.id);
+    renderApartments(searchInput.value);
+  }
 }
 
 function initializeMap() {
@@ -319,7 +516,14 @@ function initializeMap() {
 function renderApartments(query = "") {
   const normalizedQuery = query.trim().toLocaleLowerCase();
   const filteredApartments = apartments.filter((apartment) => {
-    const searchableText = `${apartment.collectionName || ""} ${apartment.name} ${apartment.address} ${apartment.ownerName}`.toLocaleLowerCase();
+    const searchableText = [
+      apartment.collectionName,
+      apartment.name,
+      apartment.address,
+      apartment.ownerName,
+      apartment.ownerPhone,
+      apartment.description,
+    ].join(" ").toLocaleLowerCase();
     return searchableText.includes(normalizedQuery);
   });
 
@@ -337,7 +541,6 @@ function renderApartments(query = "") {
     const actions = document.createElement("div");
     const collectionLink = document.createElement("a");
     const mapButton = document.createElement("button");
-    const isCustom = userApartments.some((item) => item.id === apartment.id);
 
     item.className = "apartment-card";
     if (apartment.id === selectedApartmentId) {
@@ -369,65 +572,112 @@ function renderApartments(query = "") {
     mapButton.setAttribute("aria-pressed", String(apartment.id === selectedApartmentId));
     mapButton.setAttribute("aria-label", `View ${apartment.name} on map`);
     mapButton.textContent = "View on Map 📍";
-    mapButton.addEventListener("click", () => selectApartment(apartment));
+    mapButton.addEventListener("click", () => {
+      void selectApartment(apartment);
+    });
 
     titleRow.append(number, name);
     actions.append(collectionLink, mapButton);
-    if (isCustom) {
+    if (apartment.collectionName && apartment.collectionName !== apartment.name) {
+      item.append(titleRow, apartmentName);
+    } else {
+      item.append(titleRow);
+    }
+    if (canManageCollections) {
       const editButton = document.createElement("button");
       const deleteButton = document.createElement("button");
       editButton.className = "button button-secondary";
       editButton.type = "button";
       editButton.textContent = "Edit";
-      editButton.setAttribute("aria-label", `Edit ${apartment.collectionName}`);
+      editButton.setAttribute("aria-label", `Edit ${apartment.collectionName || apartment.name}`);
       editButton.addEventListener("click", () => openCollectionForm(apartment));
       deleteButton.className = "button button-secondary button-danger";
       deleteButton.type = "button";
-      deleteButton.textContent = "Delete";
-      deleteButton.setAttribute("aria-label", `Delete ${apartment.collectionName}`);
-      deleteButton.addEventListener("click", () => deleteCollection(apartment));
+      deleteButton.textContent = deletingCollectionIds.has(apartment.id) ? "Deleting..." : "Delete";
+      deleteButton.disabled = deletingCollectionIds.has(apartment.id);
+      deleteButton.setAttribute("aria-label", `Delete ${apartment.collectionName || apartment.name}`);
+      deleteButton.addEventListener("click", () => {
+        void deleteCollection(apartment);
+      });
       actions.append(editButton, deleteButton);
     }
-    item.append(titleRow);
-    if (isCustom) {
-      item.append(apartmentName);
-    }
+
     item.append(address, actions);
     listElement.append(item);
   });
 }
 
-async function findCoordinates(apartment) {
-  const waitTime = Math.max(0, 1100 - (Date.now() - lastGeocodeRequestAt));
-  if (waitTime) {
-    await new Promise((resolve) => window.setTimeout(resolve, waitTime));
-  }
+let geocodeQueue = Promise.resolve();
 
-  const query = `${apartment.address}, Bangalore, India`;
-  const url = new URL("https://nominatim.openstreetmap.org/search");
-  url.search = new URLSearchParams({ q: query, format: "jsonv2", limit: "1" });
-  lastGeocodeRequestAt = Date.now();
+function findCoordinates(apartment) {
+  geocodeQueue = geocodeQueue.catch(() => {}).then(async () => {
+    const waitTime = Math.max(0, 1100 - (Date.now() - lastGeocodeRequestAt));
+    if (waitTime) {
+      await new Promise((resolve) => window.setTimeout(resolve, waitTime));
+    }
 
-  const response = await fetch(url);
-  if (!response.ok) {
-    throw new Error(`Address lookup failed with status ${response.status}.`);
-  }
-  const results = await response.json();
-  if (!results.length) {
-    throw new Error("No map location was found for this address. Add latitude and longitude in Edit Collection.");
-  }
+    const url = new URL("https://nominatim.openstreetmap.org/search");
+    url.search = new URLSearchParams({
+      q: `${apartment.address}, Bangalore, India`,
+      format: "jsonv2",
+      limit: "1",
+    });
+    lastGeocodeRequestAt = Date.now();
 
-  const latitude = Number(results[0].lat);
-  const longitude = Number(results[0].lon);
-  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
-    throw new Error("The address lookup returned invalid coordinates.");
-  }
+    const response = await fetch(url);
+    if (!response.ok) {
+      throw new Error(`Address lookup failed with status ${response.status}.`);
+    }
+    const results = await response.json();
+    if (!results.length) {
+      throw new Error("No map location was found. Edit the collection to add latitude and longitude.");
+    }
 
-  apartment.latitude = latitude;
-  apartment.longitude = longitude;
+    const latitude = Number(results[0].lat);
+    const longitude = Number(results[0].lon);
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+      throw new Error("The address lookup returned invalid coordinates.");
+    }
+
+    apartment.latitude = latitude;
+    apartment.longitude = longitude;
+  });
+  return geocodeQueue;
 }
 
-async function selectApartment(apartment) {
+function updateApartmentMarker(apartment, flyTo) {
+  const location = [apartment.latitude, apartment.longitude];
+  if (apartmentMarker) {
+    apartmentMarker.setLatLng(location);
+  } else {
+    apartmentMarker = L.marker(location).addTo(map);
+  }
+
+  const popup = document.createElement("div");
+  const popupName = document.createElement("strong");
+  const popupAddress = document.createElement("div");
+  const popupOwner = document.createElement("div");
+  const popupPhone = document.createElement("div");
+  const popupDescription = document.createElement("p");
+  const popupNote = document.createElement("small");
+
+  popupName.textContent = apartment.name;
+  popupAddress.textContent = apartment.address;
+  popupOwner.textContent = `Owner: ${apartment.ownerName || "Not provided"}`;
+  popupPhone.textContent = `Phone: ${apartment.ownerPhone || "Not provided"}`;
+  popupDescription.textContent = apartment.description || "";
+  popupDescription.hidden = !apartment.description;
+  popupNote.textContent = "Approximate neighborhood location";
+  popup.append(popupName, popupAddress, popupOwner, popupPhone, popupDescription, popupNote);
+  apartmentMarker.bindPopup(popup);
+
+  if (flyTo) {
+    map.flyTo(location, 14, { duration: 0.8 });
+    apartmentMarker.openPopup();
+  }
+}
+
+async function selectApartment(apartment, { flyTo = true } = {}) {
   selectedApartmentId = apartment.id;
   defaultStateElement.hidden = true;
   selectedDetailsElement.hidden = false;
@@ -468,48 +718,150 @@ async function selectApartment(apartment) {
     directionsLink.href = `https://www.google.com/maps/dir/?api=1&destination=${apartment.latitude},${apartment.longitude}`;
   }
 
-  const location = [apartment.latitude, apartment.longitude];
-  if (apartmentMarker) {
-    apartmentMarker.setLatLng(location);
-  } else {
-    apartmentMarker = L.marker(location).addTo(map);
-  }
-
-  const popup = document.createElement("div");
-  const popupName = document.createElement("strong");
-  const popupAddress = document.createElement("div");
-  const popupNote = document.createElement("small");
-  popupName.textContent = apartment.name;
-  popupAddress.textContent = apartment.address;
-  popupNote.textContent = "Approximate neighborhood location";
-  popup.append(popupName, popupAddress, popupNote);
-  apartmentMarker.bindPopup(popup);
-  map.flyTo(location, 14, { duration: 0.8 });
-  apartmentMarker.openPopup();
+  updateApartmentMarker(apartment, flyTo);
   renderApartments(searchInput.value);
 }
 
-function initialize() {
-  userApartments = loadUserApartments();
-  apartments = [...predefinedApartments, ...userApartments];
+async function handleAuthSubmit(event) {
+  event.preventDefault();
+  if (!authForm.reportValidity() || !supabaseClient) {
+    return;
+  }
+
+  submitAuthButton.disabled = true;
+  submitAuthButton.textContent = "Signing in...";
+  setAuthStatus("");
+  try {
+    const { data, error } = await supabaseClient.auth.signInWithPassword({
+      email: authForm.elements.email.value.trim(),
+      password: authForm.elements.password.value,
+    });
+    if (error) {
+      throw error;
+    }
+
+    authDialog.close();
+    authForm.reset();
+    setCollectionStatus("Signed in. Checking editor permissions...");
+    await updateAuthState(data.session);
+    if (editorAccessCheckFailed) {
+      setCollectionStatus("Could not verify editor permissions. Try again later.", true);
+    } else if (!canManageCollections) {
+      setCollectionStatus("This account is not approved to manage collections. Ask a project administrator for access.", true);
+    } else {
+      setCollectionStatus("Signed in with editor access.");
+    }
+  } catch (error) {
+    console.error("Could not sign in to Supabase.", error);
+    setAuthStatus(`Sign-in failed: ${error.message || "Check your email and password."}`, true);
+  } finally {
+    submitAuthButton.disabled = false;
+    submitAuthButton.textContent = "Sign in";
+  }
+}
+
+async function signOut() {
+  if (!supabaseClient) {
+    return;
+  }
+  signOutButton.disabled = true;
+  try {
+    const { error } = await supabaseClient.auth.signOut();
+    if (error) {
+      throw error;
+    }
+    await updateAuthState(null);
+    setCollectionStatus("Signed out.");
+  } catch (error) {
+    console.error("Could not sign out.", error);
+    setCollectionStatus(`Could not sign out: ${error.message || "Try again."}`, true);
+  } finally {
+    signOutButton.disabled = false;
+  }
+}
+
+function subscribeToCollectionChanges() {
+  supabaseClient
+    .channel("apartment-collections-live")
+    .on(
+      "postgres_changes",
+      { event: "*", schema: "public", table: "apartment_collections" },
+      () => {
+        void loadCollections({ silent: true });
+      },
+    )
+    .subscribe((status, error) => {
+      if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+        console.error("Supabase Realtime subscription failed.", error);
+        setCollectionStatus("Live updates are unavailable. Reload the page to see the latest collections.", true);
+      }
+    });
+}
+
+async function initialize() {
   renderApartments();
   searchInput.addEventListener("input", () => renderApartments(searchInput.value));
-  document.querySelector("#add-collection-button").addEventListener("click", () => openCollectionForm());
+  addCollectionButton.addEventListener("click", () => openCollectionForm());
   document.querySelector("#close-collection-dialog").addEventListener("click", () => collectionDialog.close());
   document.querySelector("#cancel-collection-button").addEventListener("click", () => collectionDialog.close());
-  collectionForm.addEventListener("submit", submitCollection);
-  collectionForm.elements.collectionUrl.addEventListener("input", (event) => {
-    event.currentTarget.setCustomValidity("");
+  collectionForm.addEventListener("submit", (event) => {
+    void submitCollection(event);
+  });
+  signInButton.addEventListener("click", openAuthDialog);
+  signOutButton.addEventListener("click", () => {
+    void signOut();
+  });
+  document.querySelector("#close-auth-dialog").addEventListener("click", () => authDialog.close());
+  document.querySelector("#cancel-auth-button").addEventListener("click", () => authDialog.close());
+  authForm.addEventListener("submit", (event) => {
+    void handleAuthSubmit(event);
   });
 
   if (!window.L) {
     document.querySelector("#map").textContent =
       "The map could not be loaded. Check your internet connection and reload the page.";
     document.querySelector("#map").classList.add("map-error");
+  } else {
+    initializeMap();
+  }
+
+  const configurationError = getSupabaseConfigurationError();
+  if (configurationError) {
+    updateAuthControls();
+    setCollectionStatus(`${configurationError} Showing the original collections in read-only mode.`, true);
+    renderApartments();
     return;
   }
 
-  initializeMap();
+  try {
+    const config = window.APARTMENT_FINDER_SUPABASE;
+    supabaseClient = window.supabase.createClient(config.url, config.anonKey, {
+      auth: {
+        persistSession: true,
+        autoRefreshToken: true,
+        detectSessionInUrl: true,
+      },
+    });
+    renderApartments();
+    updateAuthControls();
+
+    supabaseClient.auth.onAuthStateChange((_event, session) => {
+      window.setTimeout(() => {
+        void updateAuthState(session);
+      }, 0);
+    });
+
+    const { data, error } = await supabaseClient.auth.getSession();
+    if (error) {
+      throw error;
+    }
+    await updateAuthState(data.session);
+    await loadCollections();
+    subscribeToCollectionChanges();
+  } catch (error) {
+    console.error("Could not initialize Supabase.", error);
+    setCollectionStatus(`Could not connect to Supabase: ${error.message || "Check your project URL and publishable key."}`, true);
+  }
 }
 
-initialize();
+void initialize();
