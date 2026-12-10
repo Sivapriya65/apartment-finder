@@ -13,7 +13,7 @@
       integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
       crossorigin=""
     >
-    <link rel="stylesheet" href="style.css?v=5">
+    <link rel="stylesheet" href="style.css?v=6">
     <script
       src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
       integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
@@ -22,7 +22,7 @@
     ></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
     <script src="supabase-config.js?v=1" defer></script>
-    <script src="script.js?v=5" defer></script>
+    <script src="script.js?v=6" defer></script>
   </head>
   <body>
     <header class="topbar">
@@ -75,6 +75,14 @@
           </label>
 
           <ul class="apartment-list" id="apartment-list" aria-label="Apartment collections"></ul>
+          <div class="list-scroll-controls" id="list-scroll-controls" aria-label="Scroll apartment collections" hidden>
+            <button class="button button-secondary list-scroll-button" id="scroll-list-up" type="button" aria-label="Scroll collection list up" aria-controls="apartment-list" title="Scroll up">
+              <span aria-hidden="true">↑</span>
+            </button>
+            <button class="button button-secondary list-scroll-button" id="scroll-list-down" type="button" aria-label="Scroll collection list down" aria-controls="apartment-list" title="Scroll down">
+              <span aria-hidden="true">↓</span>
+            </button>
+          </div>
           <p class="empty-search" id="empty-search" hidden>No apartments match your search. Try another name or area.</p>
           <p class="list-footnote">Open Collection visits the original listing. View on Map stays here.</p>
         </aside>

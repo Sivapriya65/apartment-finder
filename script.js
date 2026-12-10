@@ -70,6 +70,9 @@ const predefinedApartments = [
 ];
 
 const listElement = document.querySelector("#apartment-list");
+const listScrollControls = document.querySelector("#list-scroll-controls");
+const scrollListUpButton = document.querySelector("#scroll-list-up");
+const scrollListDownButton = document.querySelector("#scroll-list-down");
 const searchInput = document.querySelector("#apartment-search");
 const countElement = document.querySelector("#listing-count");
 const emptySearchElement = document.querySelector("#empty-search");
@@ -614,6 +617,21 @@ function initializeMap() {
   }).addTo(map);
 }
 
+function updateCollectionScrollControls() {
+  const hasOverflow = listElement.scrollHeight > listElement.clientHeight + 1;
+  listScrollControls.hidden = !hasOverflow;
+  scrollListUpButton.disabled = !hasOverflow || listElement.scrollTop <= 1;
+  scrollListDownButton.disabled = !hasOverflow ||
+    listElement.scrollTop + listElement.clientHeight >= listElement.scrollHeight - 1;
+}
+
+function scrollCollectionList(direction) {
+  listElement.scrollBy({
+    top: direction * Math.max(listElement.clientHeight * 0.8, 120),
+    behavior: "smooth",
+  });
+}
+
 function renderApartments(query = "") {
   const normalizedQuery = query.trim().toLocaleLowerCase();
   const filteredApartments = apartments.filter((apartment) => {
@@ -706,6 +724,7 @@ function renderApartments(query = "") {
     item.append(address, actions);
     listElement.append(item);
   });
+  updateCollectionScrollControls();
 }
 
 let geocodeQueue = Promise.resolve();
@@ -901,7 +920,14 @@ function subscribeToCollectionChanges() {
 
 async function initialize() {
   renderApartments();
-  searchInput.addEventListener("input", () => renderApartments(searchInput.value));
+  searchInput.addEventListener("input", () => {
+    listElement.scrollTop = 0;
+    renderApartments(searchInput.value);
+  });
+  listElement.addEventListener("scroll", updateCollectionScrollControls, { passive: true });
+  scrollListUpButton.addEventListener("click", () => scrollCollectionList(-1));
+  scrollListDownButton.addEventListener("click", () => scrollCollectionList(1));
+  window.addEventListener("resize", updateCollectionScrollControls);
   addCollectionButton.addEventListener("click", () => openCollectionForm());
   extractButton.addEventListener("click", () => {
     void extractCollection();
