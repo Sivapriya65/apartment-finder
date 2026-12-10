@@ -53,7 +53,21 @@ Unauthenticated visitors can read and search collections. Signing in without an 
 
    The publishable/anon key is intended for browser use; RLS is the security boundary. Do not copy a `service_role` or secret key here.
 
-## 5. Deploy on GitHub Pages
+## 5. Deploy the URL extraction function
+
+The static website cannot fetch arbitrary property pages directly because of browser CORS restrictions. The **Extract** button calls a Supabase Edge Function that fetches public HTML on the server and reads apartment details from JSON-LD and page metadata. It does not use an AI service or invent missing fields. Pages that require a login, block automated access, omit listing data, or do not expose recognized metadata may not be extractable; users can still enter details manually. Extraction is limited to signed-in, approved editors.
+
+From the repository root, install and authenticate the [Supabase CLI](https://supabase.com/docs/guides/cli), link the project, then deploy:
+
+```sh
+supabase login
+supabase link --project-ref YOUR_PROJECT_ID
+supabase functions deploy extract-collection
+```
+
+The function uses the Supabase project URL and publishable/anon key provided by the Supabase Edge Functions runtime. It does not require a service-role key or other secret. Keep the existing browser publishable/anon key configured as described above; database row-level security remains responsible for collection writes.
+
+## 6. Deploy on GitHub Pages
 
 1. Commit and push the updated files to the repository's `main` branch.
 2. The existing GitHub Pages deployment workflow builds and publishes the branch automatically. Check **Actions → pages build and deployment** for a successful run.

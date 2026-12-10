@@ -647,6 +647,71 @@ h1 {
   letter-spacing: -0.5px;
 }
 
+.extract-controls {
+  margin: -4px 0 17px;
+  padding: 12px;
+  border: 1px solid #e8ebe7;
+  border-radius: 6px;
+  background: #fbfcfb;
+}
+
+.extract-controls[hidden] {
+  display: none;
+}
+
+.extract-controls > label {
+  display: block;
+  margin-bottom: 7px;
+  color: #455148;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.extract-url-row {
+  display: flex;
+  gap: 8px;
+}
+
+.extract-url-row input {
+  width: 100%;
+  min-width: 0;
+  height: 36px;
+  padding: 0 9px;
+  border: 1px solid #e1e6e1;
+  border-radius: 5px;
+  outline: 0;
+  color: var(--ink);
+  background: #fff;
+  font: inherit;
+  font-size: 11px;
+}
+
+.extract-url-row input:focus {
+  border-color: #9abda7;
+  box-shadow: 0 0 0 3px rgb(47 118 82 / 8%);
+}
+
+.extract-url-row .button {
+  flex: 0 0 auto;
+  cursor: pointer;
+}
+
+.extract-status {
+  display: none;
+  margin: 8px 0 0;
+  color: var(--green-dark);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.extract-status.is-visible {
+  display: block;
+}
+
+.extract-status.is-error {
+  color: #a13d32;
+}
+
 .dialog-close {
   width: 30px;
   height: 30px;

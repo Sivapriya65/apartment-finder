@@ -79,6 +79,10 @@ const collectionForm = document.querySelector("#collection-form");
 const collectionDialogTitle = document.querySelector("#collection-dialog-title");
 const saveCollectionButton = document.querySelector("#save-collection-button");
 const addCollectionButton = document.querySelector("#add-collection-button");
+const extractControls = document.querySelector("#extract-controls");
+const extractUrlInput = document.querySelector("#extract-url-input");
+const extractButton = document.querySelector("#extract-collection-button");
+const extractStatus = document.querySelector("#extract-status");
 const authStateElement = document.querySelector("#auth-state");
 const signInButton = document.querySelector("#sign-in-button");
 const signOutButton = document.querySelector("#sign-out-button");
@@ -103,6 +107,7 @@ let editorAccessCheckFailed = false;
 let selectedApartmentId = null;
 let editingApartmentId = null;
 let isSaving = false;
+let collectionExtractionSequence = 0;
 let map;
 let apartmentMarker;
 let lastGeocodeRequestAt = 0;
@@ -121,6 +126,13 @@ function setAuthStatus(message, isError = false) {
   authFormStatus.textContent = message;
   authFormStatus.classList.toggle("is-error", isError);
   authFormStatus.classList.toggle("is-visible", Boolean(message));
+}
+
+function setExtractStatus(message, isError = false) {
+  extractStatus.textContent = message;
+  extractStatus.classList.toggle("is-error", isError);
+  extractStatus.classList.toggle("is-visible", Boolean(message));
+  extractStatus.setAttribute("role", isError ? "alert" : "status");
 }
 
 function isValidCollectionUrl(value) {
@@ -359,9 +371,15 @@ function openCollectionForm(apartment = null) {
   }
 
   collectionForm.reset();
+  collectionExtractionSequence += 1;
+  extractButton.disabled = false;
+  extractButton.textContent = "Extract";
   editingApartmentId = apartment ? apartment.id : null;
   collectionDialogTitle.textContent = apartment ? "Edit Collection" : "Add Collection";
   saveCollectionButton.textContent = apartment ? "Save Changes" : "Save Collection";
+  extractControls.hidden = Boolean(apartment);
+  extractUrlInput.value = "";
+  setExtractStatus("");
 
   if (apartment) {
     collectionForm.elements.collectionName.value = apartment.collectionName;
@@ -378,6 +396,89 @@ function openCollectionForm(apartment = null) {
   setCollectionStatus("");
   collectionDialog.showModal();
   collectionForm.elements.collectionName.focus();
+}
+
+async function extractCollection() {
+  if (extractButton.disabled) {
+    return;
+  }
+  const sourceUrl = extractUrlInput.value.trim();
+  if (!isValidCollectionUrl(sourceUrl)) {
+    setExtractStatus("Enter a valid website URL that starts with http:// or https://.", true);
+    extractUrlInput.focus();
+    return;
+  }
+
+  const requestSequence = ++collectionExtractionSequence;
+  extractButton.disabled = true;
+  extractButton.textContent = "Extracting...";
+  setExtractStatus("Reading the public listing details...");
+  try {
+    const { data, error } = await supabaseClient.functions.invoke("extract-collection", {
+      body: { url: sourceUrl },
+    });
+    if (error) {
+      let responseMessage = "";
+      const errorResponse = error.context;
+      if (errorResponse && typeof errorResponse.clone === "function") {
+        const responseText = await errorResponse.clone().text().catch(() => "");
+        if (responseText) {
+          try {
+            const responseBody = JSON.parse(responseText);
+            responseMessage = responseBody.error || responseBody.message || responseBody.error_description || "";
+          } catch {
+            responseMessage = "";
+          }
+        }
+        if (!responseMessage && errorResponse.status) {
+          responseMessage = errorResponse.status === 401
+            ? "Supabase rejected your editor session. Sign out and sign in again."
+            : errorResponse.status === 403
+              ? "The request was denied. Check editor access and the Edge Function's allowed website origins."
+              : errorResponse.status === 404
+                ? "The extraction function was not found. Deploy the extract-collection Edge Function to Supabase."
+                : `The extraction request failed (HTTP ${errorResponse.status}${errorResponse.statusText ? ` ${errorResponse.statusText}` : ""}).`;
+        }
+      }
+      throw new Error(data && data.error ? data.error : responseMessage || error.message);
+    }
+    if (requestSequence !== collectionExtractionSequence) {
+      return;
+    }
+    if (!data || !data.collection) {
+      throw new Error(data && data.error ? data.error : "The website did not provide extractable apartment details.");
+    }
+
+    const extracted = data.collection;
+    const fields = {
+      collectionName: "collectionName",
+      collectionUrl: "collectionUrl",
+      name: "name",
+      address: "address",
+      ownerName: "ownerName",
+      ownerPhone: "ownerPhone",
+      latitude: "latitude",
+      longitude: "longitude",
+      description: "description",
+    };
+    for (const [resultKey, fieldName] of Object.entries(fields)) {
+      const value = extracted[resultKey];
+      collectionForm.elements[fieldName].value = value === null || value === undefined ? "" : String(value);
+    }
+    setExtractStatus("Details were extracted. Review and correct them before saving.");
+    collectionForm.elements.collectionName.focus();
+  } catch (error) {
+    if (requestSequence !== collectionExtractionSequence) {
+      return;
+    }
+    console.error("Could not extract apartment details from the website.", error);
+    setExtractStatus(error.message || "Could not access or extract details from that website.", true);
+  } finally {
+    if (requestSequence === collectionExtractionSequence) {
+      extractButton.disabled = false;
+      extractButton.textContent = "Extract";
+    }
+  }
 }
 
 async function submitCollection(event) {
@@ -802,8 +903,20 @@ async function initialize() {
   renderApartments();
   searchInput.addEventListener("input", () => renderApartments(searchInput.value));
   addCollectionButton.addEventListener("click", () => openCollectionForm());
+  extractButton.addEventListener("click", () => {
+    void extractCollection();
+  });
+  extractUrlInput.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      void extractCollection();
+    }
+  });
   document.querySelector("#close-collection-dialog").addEventListener("click", () => collectionDialog.close());
   document.querySelector("#cancel-collection-button").addEventListener("click", () => collectionDialog.close());
+  collectionDialog.addEventListener("close", () => {
+    collectionExtractionSequence += 1;
+  });
   collectionForm.addEventListener("submit", (event) => {
     void submitCollection(event);
   });
